@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin · Settings</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+  <nav class="nav">
+    <strong>Admin</strong>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="admin.html">Members</a>
+    <a href="settings.html" class="active">Settings</a>
+    <button id="btnLogout" class="ml-auto">Sign out</button>
+  </nav>
+
+  <main class="container grid gap-6">
+    <section class="card grid gap-3">
+      <h2 class="text-xl font-semibold">Profile</h2>
+      <div id="profile" class="opacity-80">Loading…</div>
+      <button id="btnVerify" class="bg-black text-white w-fit hidden">Send verification email</button>
+    </section>
+
+    <section class="card grid gap-3">
+      <h2 class="text-xl font-semibold">Appearance</h2>
+      <div class="actions">
+        <button id="light">Light</button>
+        <button id="dark">Dark</button>
+        <button id="system">System</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./firebase-config.js"></script>
+  <script type="module">
+    import { auth, requireAuth, logout } from './firebase-config.js';
+    import { sendEmailVerification } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-auth.js";
+
+    const user = await requireAuth();
+    document.getElementById('btnLogout').onclick = () => logout().then(() => location.href = 'index.html');
+
+    function setTheme(mode) {
+      if (mode === 'dark') document.documentElement.classList.add('dark');
+      else if (mode === 'light') document.documentElement.classList.remove('dark');
+      else if (window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark');
+      else document.documentElement.classList.remove('dark');
+      localStorage.setItem('theme', mode);
+    }
+
+    // theme buttons
+    const saved = localStorage.getItem('theme') || 'system';
+    setTheme(saved);
+    document.getElementById('light').onclick = () => setTheme('light');
+    document.getElementById('dark').onclick = () => setTheme('dark');
+    document.getElementById('system').onclick = () => setTheme('system');
+
+    // profile
+    const p = document.getElementById('profile');
+    const btnVerify = document.getElementById('btnVerify');
+
+    function renderProfile(u) {
+      p.innerHTML = `
+        <div><strong>Email:</strong> ${u.email}</div>
+        <div><strong>UID:</strong> <code>${u.uid}</code></div>
+        <div><strong>Email verified:</strong> ${u.emailVerified ? 'Yes' : 'No'}</div>
+        <div><strong>Last sign-in:</strong> ${new Date(u.metadata.lastSignInTime).toLocaleString()}</div>`;
+      btnVerify.classList.toggle('hidden', !!u.emailVerified);
+    }
+
+    renderProfile(user);
+    btnVerify.onclick = async () => { await sendEmailVerification(auth.currentUser); alert('Verification email sent'); };
+  </script>
+</body>
+</html>ated ✓";
+        setTimeout(()=>maintMsg.textContent="", 2000);
+      }catch(e){
+        maintMsg.textContent = "Error: " + e.message;
+      }
+    });
+
+    document.getElementById("saveBanner").addEventListener("click", async ()=>{
+      try{
+        await update(maintNode, {
+          version: ver.value.trim(),
+          message: msg.value.trim(),
+          link: lnk.value.trim(),
+          maintenanceMode: toggle.checked
+        });
+        document.getElementById("bannerMsg").textContent = "Saved ✓";
+        setTimeout(()=>document.getElementById("bannerMsg").textContent="", 2000);
+      }catch(e){
+        document.getElementById("bannerMsg").textContent = "Error: " + e.message;
+      }
+    });
+  </script>
+</body>
+</html>rgin-bottom: 20px;
+    }
+
+    .label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 500;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 10px 15px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: all 0.3s ease;
+    }
+
+    .form-control:focus {
+      border-color: var(--primary);
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.2);
+    }
+
+    /* Form Check Toggle Switch */
+    .form-check.form-switch {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+    }
+
+    .form-check.form-switch .form-check-input {
+        appearance: none;
+        width: 40px;
+        height: 20px;
+        background-color: #ddd;
+        border-radius: 20px;
+        position: relative;
+        cursor: pointer;
+        transition: background-color 0.3s;
+    }
+
+    .form-check.form-switch .form-check-input::before {
+        content: '';
+        position: absolute;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background-color: var(--white);
+        top: 2px;
+        left: 2px;
+        transition: transform 0.3s;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    .form-check.form-switch .form-check-input:checked {
+        background-color: var(--primary);
+    }
+
+    .form-check.form-switch .form-check-input:checked::before {
+        transform: translateX(20px);
+    }
+
+    /* Result Message */
+    .form-result {
+      margin-top: 15px;
+      padding: 10px;
+      border-radius: 6px;
+      text-align: center;
+    }
+
+    .form-result.success {
+      background-color: rgba(76, 201, 240, 0.2);
+      color: var(--success);
+    }
+
+    .form-result.error {
+      background-color: rgba(247, 37, 133, 0.2);
+      color: var(--danger);
+    }
+
+    /* Avatar Styles */
+    .user-avatar img {
+      object-fit: cover;
+    }
+
+    .rounded-circle {
+      border-radius: 50%;
+    }
+
+    /* Save Button */
+    .save-btn {
+      margin-top: 20px;
+    }
+
+    /* Responsive Styles */
+    @media (max-width: 768px) {
+      .sidebar {
+        left: -250px;
+      }
+      .sidebar.active {
+        left: 0;
+      }
+      .main-content {
+        margin-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="container">
+      <div class="header-left">
+        <button class="btn btn-icon" id="sidebarToggle">
+          <i class="fas fa-bars"></i>
+        </button>
+        <h1 class="header-title">
+          <i class="fas fa-cog"></i>
+          <span>Settings</span>
+        </h1>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-icon">
+          <i class="fas fa-bell"></i>
+        </button>
+        <div class="user-avatar">
+          <img src="/logo.png" alt="Admin" width="40" height="40" class="rounded-circle">
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <aside class="sidebar" id="sidebar">
+    <ul class="sidebar-menu">
+      <li class="sidebar-item">
+        <a href="index.html" class="sidebar-link">
+          <i class="fas fa-tachometer-alt"></i>
+          <span>Dashboard</span>
+        </a>
+      </li>
+      <li class="sidebar-item">
+        <a href="admin.html" class="sidebar-link">
+          <i class="fas fa-user-plus"></i>
+          <span>Add User</span>
+        </a>
+      </li>
+      <li class="sidebar-item">
+        <a href="dashboard.html" class="sidebar-link">
+          <i class="fas fa-users-cog"></i>
+          <span>Manage Users</span>
+        </a>
+      </li>
+      <li class="sidebar-item">
+        <a href="settings.html" class="sidebar-link active">
+          <i class="fas fa-cog"></i>
+          <span>Settings</span>
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <main class="main-content" id="mainContent">
+    <div class="container">
+      <h1 class="page-title">
+        <i class="fas fa-cog"></i>
+        General Settings
+      </h1>
+      
+      <div class="card">
+        <h2>Maintenance Mode</h2>
+        <div class="form-group">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="maintenanceModeToggle">
+                <label class="form-check-label" for="maintenanceModeToggle">Enable Maintenance Mode</label>
+            </div>
+            <div id="maintenanceResult" class="form-result"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>App Settings</h2>
+        <div class="form-group">
+          <label for="versionInput" class="label">Version</label>
+          <input type="text" id="versionInput" class="form-control" placeholder="Enter Version">
+        </div>
+        
+        <div class="form-group">
+          <label for="messageInput" class="label">Message</label>
+          <input type="text" id="messageInput" class="form-control" placeholder="Enter Message">
+        </div>
+        
+        <div class="form-group">
+          <label for="linkInput" class="label">Link</label>
+          <input type="text" id="linkInput" class="form-control" placeholder="Enter Link">
+        </div>
+        
+        <button id="saveSettingsBtn" class="btn btn-primary save-btn">
+          <i class="fas fa-save"></i> Save Settings
+        </button>
+        
+        <div id="settingsResult" class="form-result"></div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { db } from "./firebase-config.js";
+    import { ref, onValue, update } from "https://www.gstatic.com/firebasejs/11.9.1/firebase-database.js";
+
+    // Toggle sidebar
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const sidebar = document.getElementById('sidebar');
+    const mainContent = document.getElementById('mainContent');
+
+    sidebarToggle.addEventListener('click', () => {
+      sidebar.classList.toggle('active');
+      mainContent.classList.toggle('full-width');
+    });
+
+    // Maintenance Mode Toggle
+    const maintenanceModeToggle = document.getElementById('maintenanceModeToggle');
+    const maintenanceResultEl = document.getElementById('maintenanceResult');
+    const appupdateRef = ref(db, 'settings/appupdate');
+
+    // App Settings Elements
+    const versionInput = document.getElementById('versionInput');
+    const messageInput = document.getElementById('messageInput');
+    const linkInput = document.getElementById('linkInput');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+    const settingsResultEl = document.getElementById('settingsResult');
+
+    // Load all settings
+    onValue(appupdateRef, (snapshot) => {
+      const settings = snapshot.val();
+      if (settings) {
+        // Set maintenance mode toggle based on string value
+        maintenanceModeToggle.checked = settings.maintenanceMode === 'true';
+        
+        // Load other settings
+        versionInput.value = settings.version || '';
+        messageInput.value = settings.message || '';
+        linkInput.value = settings.link || '';
+      }
+    });
+
+    // Update maintenance mode in Firebase (as string)
+    maintenanceModeToggle.addEventListener('change', () => {
+      const maintenanceValue = maintenanceModeToggle.checked ? 'true' : 'false';
+      update(ref(db, 'settings/appupdate'), {
+        maintenanceMode: maintenanceValue
+      }).then(() => {
+        showResult(maintenanceResultEl, 
+          `Maintenance mode ${maintenanceModeToggle.checked ? 'enabled' : 'disabled'} successfully!`, 
+          'success');
+      }).catch((error) => {
+        showResult(maintenanceResultEl, 
+          'Error updating maintenance mode: ' + error.message, 
+          'error');
+      });
+    });
+
+    // Save all app settings
+    saveSettingsBtn.addEventListener('click', () => {
+      const settings = {
+        version: versionInput.value.trim(),
+        message: messageInput.value.trim(),
+        link: linkInput.value.trim(),
+        maintenanceMode: maintenanceModeToggle.checked ? 'true' : 'false'
+      };
+
+      update(ref(db, 'settings/appupdate'), settings)
+        .then(() => {
+          showResult(settingsResultEl, 'Settings saved successfully!', 'success');
+        })
+        .catch((error) => {
+          showResult(settingsResultEl, 'Error saving settings: ' + error.message, 'error');
+        });
+    });
+
+    function showResult(element, message, type) {
+      element.textContent = message;
+      element.className = `form-result ${type}`;
+      setTimeout(() => {
+        element.textContent = '';
+        element.className = 'form-result';
+      }, 3000);
+    }
+  </script>
+</body>
+</html>

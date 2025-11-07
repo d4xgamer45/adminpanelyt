@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin · Members</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+  <nav class="nav">
+    <strong>Admin</strong>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="admin.html" class="active">Members</a>
+    <a href="settings.html">Settings</a>
+    <button id="btnLogout" class="ml-auto">Sign out</button>
+  </nav>
+
+  <main class="container grid gap-6">
+    <section class="card">
+      <h2 class="text-xl font-semibold mb-2">Create Member</h2>
+      <p class="opacity-70 mb-4">Adds a member record to Firestore with a **password hash** (not plaintext).</p>
+      <form id="createForm" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <input id="m_username" placeholder="Username" required />
+        <input id="m_password" type="password" placeholder="Password" required />
+        <button class="bg-black text-white" type="submit">Add</button>
+      </form>
+      <p id="createErr" class="text-red-600 mt-2 hidden"></p>
+    </section>
+
+    <section class="card">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-semibold">Members</h2>
+        <label class="text-sm">Show:
+          <select id="filter">
+            <option value="active" selected>Active</option>
+            <option value="deleted">Deleted</option>
+            <option value="all">All</option>
+          </select>
+        </label>
+      </div>
+      <div class="mt-3 overflow-auto">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Username</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th>Updated</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./firebase-config.js"></script>
+  <script type="module">
+    import { auth, db, requireAuth, logout } from './firebase-config.js';
+    import { collection, addDoc, serverTimestamp, onSnapshot, query, orderBy, updateDoc, doc, where } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js";
+
+    // Require login
+    await requireAuth();
+
+    // Logout
+    document.getElementById('btnLogout').onclick = () => logout().then(() => location.href = 'index.html');
+
+    // Hash helper (SHA-256)
+    async function sha256(text) {
+      const enc = new TextEncoder().encode(text);
+      const buf = await crypto.subtle.digest('SHA-256', enc);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // Create member
+    const createForm = document.getElementById('createForm');
+    const createErr = document.getElementById('createErr');
+
+    createForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      createErr.classList.add('hidden');
+      const username = document.getElementById('m_username').value.trim();
+      const password = document.getElementById('m_password').value;
+      if (!username || !password) return;
+
+      try {
+        const passHash = await sha256(password);
+        await addDoc(collection(db, 'members'), {
+          username,
+          passHash,
+          status: 'active',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          deletedAt: null,
+        });
+        createForm.reset();
+      } catch (e) {
+        createErr.textContent = e.message;
+        createErr.classList.remove('hidden');
+      }
+    });
+
+    // Render table
+    const tbody = document.getElementById('rows');
+    const filter = document.getElementById('filter');
+
+    function renderRow(id, d) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><code>${d.username}</code></td>
+        <td>
+          <span class="badge ${d.status==='active' ? 'text-green-700' : 'text-red-700'}">${d.status}</span>
+        </td>
+        <td>${d.createdAt?.toDate ? d.createdAt.toDate().toLocaleString() : '-'}</td>
+        <td>${d.updatedAt?.toDate ? d.updatedAt.toDate().toLocaleString() : '-'}</td>
+        <td class="actions">
+          ${d.status === 'active' ?
+            `<button data-id="${id}" data-act="delete">Delete</button>` :
+            `<button data-id="${id}" data-act="restore">Restore</button>`}
+        </td>`;
+      return tr;
+    }
+
+    async function updateStatus(id, status) {
+      const ref = doc(db, 'members', id);
+      const payload = { status, updatedAt: serverTimestamp(), deletedAt: status==='deleted' ? serverTimestamp() : null };
+      await updateDoc(ref, payload);
+    }
+
+    tbody.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const id = btn.dataset.id;
+      const act = btn.dataset.act;
+      if (act === 'delete') await updateStatus(id, 'deleted');
+      if (act === 'restore') await updateStatus(id, 'active');
+    });
+
+    function bindSnapshot() {
+      tbody.innerHTML = '<tr><td colspan="5">Loading…</td></tr>';
+      const val = filter.value;
+      let q = query(collection(db, 'members'), orderBy('createdAt', 'desc'));
+      // (Client filter; for large sets use where+indexes)
+      return onSnapshot(q, (snap) => {
+        tbody.innerHTML = '';
+        snap.forEach((docu) => {
+          const d = docu.data();
+          if (val==='all' || d.status===val) tbody.appendChild(renderRow(docu.id, d));
+        });
+        if (!tbody.children.length) tbody.innerHTML = '<tr><td colspan="5">No records.</td></tr>';
+      });
+    }
+
+    let unsub = bindSnapshot();
+    filter.addEventListener('change', () => { unsub(); unsub = bindSnapshot(); });
+  </script>
+</body>
+</html>       <i class="fas fa-bars"></i>
+        </button>
+        <h1 class="header-title">
+          <i class="fas fa-user-plus"></i>
+          <span>Add New User</span>
+        </h1>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-icon">
+          <i class="fas fa-bell"></i>
+        </button>
+        <div class="user-avatar">
+          <img src="/logo.png" alt="Admin" width="40" height="40" class="rounded-circle">
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <aside class="sidebar" id="sidebar">
+    <ul class="sidebar-menu">
+      <li class="sidebar-item">
+        <a href="index.html" class="sidebar-link">
+          <i class="fas fa-tachometer-alt"></i>
+          <span>Dashboard</span>
+        </a>
+      </li>
+      <li class="sidebar-item">
+        <a href="admin.html" class="sidebar-link active">
+          <i class="fas fa-user-plus"></i>
+          <span>Add User</span>
+        </a>
+      </li>
+      <li class="sidebar-item">
+        <a href="dashboard.html" class="sidebar-link">
+          <i class="fas fa-users-cog"></i>
+          <span>Manage Users</span>
+        </a>
+      </li>
+      <li class="sidebar-item">
+        <a href="settings.html" class="sidebar-link">
+          <i class="fas fa-cog"></i>
+          <span>Settings</span>
+        </a>
+      </li>
+    </ul>
+  </aside>
+
+  <main class="main-content" id="mainContent">
+    <div class="container">
+      <div id="maintenanceWarning" class="maintenance-warning" style="display: none;">
+        <i class="fas fa-exclamation-triangle"></i> Site is currently in Maintenance Mode. User additions might be affected.
+      </div>
+      <div class="card">
+        <form id="addUserForm">
+          <div class="form-group">
+            <label for="username" class="label">Username</label>
+            <input type="text" id="username" class="form-control" placeholder="Enter username" required>
+          </div>
+          
+          <div class="form-group">
+            <label for="password" class="label">Password</label>
+            <div class="password-container">
+              <input type="password" id="password" class="form-control" placeholder="Enter password" required>
+              <button type="button" class="btn btn-icon toggle-password">
+                <i class="fas fa-eye"></i>
+              </button>
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <label for="validity" class="label">Valid Until</label>
+            <input type="datetime-local" id="validity" class="form-control" required>
+          </div>
+          
+          <div class="form-group">
+            <label class="label">Status</label>
+            <div class="form-check">
+              <input type="checkbox" id="statusCheckbox" class="form-check-input">
+              <label for="statusCheckbox" class="form-check-label">Active User</label>
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <label class="label">Device Access</label>
+            <div class="radio-group">
+              <div class="form-check">
+                <input type="radio" id="device1" name="access" value="1" class="form-check-input" checked>
+                <label for="device1" class="form-check-label">1 Device</label>
+              </div>
+              <div class="form-check">
+                <input type="radio" id="deviceUnlimited" name="access" value="∞" class="form-check-input">
+                <label for="deviceUnlimited" class="form-check-label">Unlimited Devices</label>
+              </div>
+            </div>
+          </div>
+          
+          <div class="form-group">
+  <label for="credit" class="label">Seller's Credit</label>
+  <select id="credit" class="form-control" required>
+    <option value="10">10 Credits</option>
+    <option value="20">20 Credits</option>
+    <option value="30">30 Credits</option>
+  </select>
+</div>
+<button type="submit" class="btn btn-primary btn-block">
+            <i class="fas fa-user-plus"></i> Add User
+          </button>
+          
+          <div id="result" class="form-result"></div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { db } from "./firebase-config.js";
+    import { ref, set, onValue } from "https://www.gstatic.com/firebasejs/11.9.1/firebase-database.js";
+
+    // Toggle sidebar
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const sidebar = document.getElementById('sidebar');
+    const mainContent = document.getElementById('mainContent');
+
+    sidebarToggle.addEventListener('click', () => {
+      sidebar.classList.toggle('active');
+      mainContent.classList.toggle('full-width');
+    });
+
+    // Toggle password visibility
+    const togglePassword = document.querySelector('.toggle-password');
+    const passwordInput = document.getElementById('password');
+
+    togglePassword.addEventListener('click', () => {
+      const icon = togglePassword.querySelector('i');
+      if (passwordInput.type === 'password') {
+        passwordInput.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+      } else {
+        passwordInput.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+      }
+    });
+
+    // Add user form
+    const addUserForm = document.getElementById('addUserForm');
+    const resultEl = document.getElementById('result');
+
+    addUserForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const validity = document.getElementById('validity').value;
+      const isActive = document.getElementById('statusCheckbox').checked;
+      const credit = document.getElementById('credit').value;
+      const access = document.querySelector('input[name="access"]:checked').value;
+      const status = isActive ? 'active' : 'inactive';
+      
+      if (!username || !password || !validity) {
+        showResult('Please fill all fields', 'error');
+        return;
+      }
+
+      const date = new Date(validity);
+      const pad = n => n.toString().padStart(2, '0');
+      const formattedDate = `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      
+      const now = new Date();
+      const rgtime = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+      const userRef = ref(db, `userinfo/${username}`);
+      set(userRef, {
+        username: username,
+        password: password,
+        status: status,
+        validity: formattedDate,
+        access: access,
+        device: 'null',
+        rgtime: rgtime,
+        credit: credit
+      }).then(() => {
+        showResult('User added successfully!', 'success');
+        addUserForm.reset();
+      }).catch((error) => {
+        showResult('Error: ' + error.message, 'error');
+      });
+    });
+
+    function showResult(message, type) {
+      resultEl.textContent = message;
+      resultEl.className = `form-result ${type}`;
+      setTimeout(() => {
+        resultEl.textContent = '';
+        resultEl.className = 'form-result';
+      }, 3000);
+    }
+
+    // Maintenance mode warning
+    const maintenanceWarning = document.getElementById('maintenanceWarning');
+    const settingsRef = ref(db, 'settings/maintenanceMode');
+    onValue(settingsRef, (snapshot) => {
+      const inMaintenance = snapshot.val();
+      if (inMaintenance) {
+        maintenanceWarning.style.display = 'block';
+        // Optionally disable form fields if maintenance mode should prevent additions
+        // addUserForm.querySelectorAll('input, select, button').forEach(el => el.disabled = true);
+      } else {
+        maintenanceWarning.style.display = 'none';
+        // addUserForm.querySelectorAll('input, select, button').forEach(el => el.disabled = false);
+      }
+    });
+  </script>
+</body>
+</html>
